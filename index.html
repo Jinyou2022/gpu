@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>中国象棋</title>
+  <style>
+    /* ========== 全局 & 重置 ========== */
+    :root {
+      --primary: #c12c1f;
+      --secondary: #e8c4c4;
+      --background: #fff;
+      --text: #333;
+      --light: #fff;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Microsoft YaHei', sans-serif;
+      background: var(--background);
+      color: var(--text);
+      line-height: 1.6;
+      text-align: center;
+    }
+
+    /* ========== 顶部加载条 ========== */
+    .loader {
+      position: fixed; top: 0; left: 0;
+      width: 100%; height: 4px;
+      background: #f3f3f3;
+      display: none; overflow: hidden;
+      z-index: 3000;
+    }
+    .progress-bar {
+      width: 0; height: 100%;
+      background: var(--primary);
+      transition: width 0.6s ease;
+    }
+
+    /* ========== 云朵背景 ========== */
+    .cloud-bg {
+      position: fixed; top: 0; left: 0;
+      width: 100vw; height: 100vh;
+      pointer-events: none; z-index: 0;
+    }
+    .cloud {
+      position: absolute;
+      background: #fff; border-radius: 50%;
+      box-shadow: 60px 0 0 #fff,
+                  30px 20px 0 #fff,
+                  90px 20px 0 #fff;
+      width: 80px; height: 50px; opacity: .7;
+    }
+    .cloud.small {
+      width: 50px; height: 30px;
+      box-shadow: 30px 0 0 #fff,
+                  15px 10px 0 #fff,
+                  45px 10px 0 #fff;
+    }
+    .cloud.medium {
+      width: 100px; height: 60px;
+      box-shadow: 70px 0 0 #fff,
+                  40px 20px 0 #fff,
+                  110px 20px 0 #fff;
+    }
+
+    /* ========== 页头 & 导航 ========== */
+    header {
+      background: var(--primary);
+      color: var(--light);
+      padding: 1rem;
+      text-align: center;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+      position: relative; z-index: 1;
+    }
+    .tab-container {
+      display: flex; justify-content: center;
+      background: var(--secondary);
+      padding: .5rem;
+      position: relative; z-index: 1;
+    }
+    .tab {
+      padding: .5rem 1rem; margin: 0 .25rem;
+      cursor: pointer; font-weight: bold;
+      color: var(--primary); border-radius: 4px;
+      transition: background .3s, color .3s;
+    }
+    .tab.active {
+      background: var(--primary);
+      color: var(--light);
+    }
+
+    /* ========== 内容区 ========== */
+    .content {
+      display: none;
+      padding: 2rem;
+      max-width: 900px;
+      margin: 1.5rem auto;
+      background: #fff;
+      border-radius: 8px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.05);
+      animation: fadeIn .4s ease;
+      position: relative; z-index: 1;
+      text-align: center;
+    }
+    .content.active { display: block; }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    .content h2 { color: var(--primary); margin-bottom: 1rem; }
+    .content p, .content ul { margin: 1rem 0; }
+    .content ul { padding-left: 0; list-style: none; }
+    .content ul li { margin: .5rem 0; }
+
+    /* ========== 图片 & 棋盘 ========== */
+    img {
+      display: block; max-width: 100%; height: auto;
+      margin: 1rem auto;
+      transition: transform .3s, box-shadow .3s;
+      border-radius: 4px;
+    }
+    img:hover {
+      transform: scale(1.04);
+      box-shadow: 0 4px 24px rgba(0,0,0,0.13);
+    }
+    .chess-board {
+      display: grid;
+      grid-template-columns: repeat(9,1fr);
+      grid-template-rows: repeat(10,1fr);
+      width: 450px; height: 500px;
+      margin: 1rem auto;
+      background: #f0d9b5; border: 2px solid #000;
+    }
+    .chess-piece {
+      display: flex; align-items: center; justify-content: center;
+      font-size: 24px; font-weight: bold;
+    }
+    .red { color: red; } .black { color: black; }
+
+    /* ========== 通用按钮 ========== */
+    .tab-like-btn, .secret-btn, .start-game-btn {
+      padding: .6rem 1.2rem; margin: .5rem .25rem;
+      border: none; border-radius: 6px;
+      font-weight: bold; cursor: pointer;
+      transition: background .3s, transform .2s, box-shadow .2s;
+    }
+    .tab-like-btn { background: #ffe082; color: var(--primary); }
+    .secret-btn  { background: #81d4fa; color: #01579b; }
+    .start-game-btn { background: var(--primary); color: var(--light); }
+    .tab-like-btn:hover, .secret-btn:hover, .start-game-btn:hover {
+      box-shadow: 0 4px 16px rgba(0,0,0,0.18);
+      transform: translateY(-2px) scale(1.06);
+    }
+
+    /* ========== 原有内容区暗号菜单 ========== */
+    .secret-wrapper { margin: 2rem 0; }
+    .secret-input { margin-top: 1rem; display: none; }
+    .secret-input.active { display: block; }
+    .secret-input input {
+      padding: .5rem; width: 200px;
+      border: 1px solid #ccc; border-radius: 4px;
+    }
+    .secret-input button {
+      padding: .5rem 1rem; background: #29b6f6;
+      color: #fff; border: none; border-radius: 4px;
+      margin-left: .5rem; transition: background .3s;
+    }
+    .secret-input button:hover { background: #4fc3f7; }
+    .secret-result {
+      margin-top: 1rem; font-weight: bold; color: #d32f2f;
+    }
+
+    /* ========== 右侧栏目快捷菜单 ========== */
+    .quick-jump-wrapper {
+      position: fixed; top:50%; right:1rem;
+      transform: translateY(-50%); z-index:1000;
+    }
+    .quick-jump-btn {
+      width:44px; height:44px;
+      background: var(--primary); color:#fff;
+      border:none; border-radius:50%;
+      font-size:1.4rem; line-height:1;
+      display:flex; align-items:center;
+      justify-content:center; cursor:pointer;
+      transition:transform .3s;
+    }
+    .quick-jump-btn:hover { transform:scale(1.1); }
+    .jump-options {
+      position:absolute; top:100%; right:0;
+      display:flex; flex-direction:column; gap:.4rem;
+      opacity:0; transform:translateY(-10px) scaleY(.9);
+      transform-origin:top right;
+      transition:opacity .3s ease, transform .3s ease;
+      pointer-events:none;
+    }
+    .quick-jump-wrapper:hover .jump-options {
+      opacity:1; transform:translateY(0) scaleY(1);
+      pointer-events:auto;
+    }
+    .jump-btn {
+      padding:.5rem 1rem; background:#fff;
+      color:var(--primary); border:1px solid var(--primary);
+      border-radius:6px; white-space:nowrap; cursor:pointer;
+      transition:background .3s, transform .2s;
+    }
+    .jump-btn:hover { background:#ffe082; transform:translateX(-4px); }
+
+    /* ========== 左侧固定暗号按钮 ========== */
+    .secret-fixed-wrapper {
+      position:fixed; top:50%; left:1rem;
+      transform:translateY(-50%); z-index:1000;
+    }
+    .secret-fixed-btn {
+      width:44px; height:44px;
+      background:#81d4fa; color:#01579b;
+      border:none; border-radius:50%;
+      font-size:1.2rem; display:flex;
+      align-items:center; justify-content:center;
+      cursor:pointer; transition:transform .3s;
+    }
+    .secret-fixed-btn:hover { transform:scale(1.1); }
+    .secret-fixed-panel {
+      margin-top:.5rem; background:#fff;
+      border:1px solid #81d4fa; border-radius:8px;
+      padding:.5rem; width:160px;
+      box-shadow:0 4px 12px rgba(0,0,0,0.1);
+      opacity:0; visibility:hidden;
+      transform:translateY(-10px) scaleY(.9);
+      transition:all .3s ease; pointer-events:none;
+    }
+    .secret-fixed-panel.active {
+      opacity:1; visibility:visible;
+      transform:translateY(0) scaleY(1); pointer-events:auto;
+    }
+    .secret-fixed-panel input {
+      width:100%; padding:.4rem; margin-bottom:.4rem;
+      border:1px solid #ccc; border-radius:4px;
+    }
+    .secret-fixed-panel button {
+      width:100%; padding:.4rem;
+      background:#29b6f6; color:#fff;
+      border:none; border-radius:4px; cursor:pointer;
+      transition:background .3s;
+    }
+    .secret-fixed-panel button:hover { background:#4fc3f7; }
+
+    /* ========== 弹窗 Modal ========== */
+    .modal-overlay {
+      position:fixed; top:0; left:0;
+      width:100vw; height:100vh;
+      background:rgba(0,0,0,0.5);
+      display:none; align-items:center; justify-content:center;
+      z-index:2000;
+    }
+    .modal-overlay.active { display:flex; }
+    .modal {
+      background:#fff; padding:1.5rem; border-radius:8px;
+      max-width:80%; box-shadow:0 4px 24px rgba(0,0,0,0.2);
+      text-align:center;
+    }
+    .modal p { margin-bottom:1rem; }
+    .modal button {
+      padding:.6rem 1.2rem; background:var(--primary);
+      color:#fff; border:none; border-radius:6px; cursor:pointer;
+      transition:background .3s;
+    }
+    .modal button:hover { background:#9a1b1b; }
+
+    /* ========== 斜着的红色页脚 ========== */
+    footer.page-footer {
+      background: var(--primary);
+      padding: 1rem 0;
+      overflow: visible;
+      text-align: center;
+    }
+    footer.page-footer p {
+      color: #fff; font-size: 1rem;
+      font-style: italic; display: block;
+      transform: rotate(-4deg); margin: .2rem 0;
+    }
+
+    /* ========== 响应式 ========== */
+    @media (max-width: 600px) {
+      .tab-container { flex-wrap: wrap; }
+      .quick-jump-wrapper { right: .5rem; }
+      .secret-fixed-wrapper { left: .5rem; }
+    }
+/* ========== 加载时虚化遮罩 ========== */
+.blur-overlay {
+  position: fixed;
+  top: 0; left: 0;
+  width: 100vw; height: 100vh;
+  backdrop-filter: blur(6px);
+  background: rgba(255,255,255,0.2);
+  z-index: 2000;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+.blur-overlay.active {
+  opacity: 1;
+}
+  </style>
+</head>
+<body>
+
+  <!-- 顶部加载条 -->
+  <div id="loader" class="loader"><div class="progress-bar"></div></div>
+<!-- 虚化遮罩层 -->
+<div id="blurOverlay" class="blur-overlay"></div>
+
+  <!-- 云朵背景 -->
+  <div class="cloud-bg">
+    <div class="cloud"   style="top:10%; left:20%;"></div>
+    <div class="cloud small"  style="top:30%; left:70%;"></div>
+    <div class="cloud medium" style="top:50%; left:40%;"></div>
+  </div>
+
+  <!-- 页头 -->
+  <header><h1>中国象棋</h1></header>
+
+  <!-- 导航标签 -->
+  <div class="tab-container">
+    <div class="tab active"        data-tab="home"        onclick="loadTab('home')">首页</div>
+    <div class="tab"               data-tab="rules"       onclick="loadTab('rules')">基本规则</div>
+    <div class="tab"               data-tab="checkmate"   onclick="loadTab('checkmate')">绝杀方式</div>
+    <div class="tab"               data-tab="interactive" onclick="loadTab('interactive')">实战演练</div>
+  </div>
+
+  <!-- 首页 -->
+  <div id="home" class="content active">
+    <h2>欢迎来到中国象棋世界</h2>
+    <p>中国象棋是中华民族的传统智力运动，源远流长，老少皆宜。</p>
+    <img src="chess-board.jpg" alt="象棋棋盘">
+    <p>棋盘由9条纵线和10条横线组成，中间“楚河汉界”分隔；双方各执16枚棋子，红方先行。</p>
+    <button class="tab-like-btn" onclick="loadTab('rules')">了解规则</button>
+    <img src="chess-pieces.jpg" alt="象棋棋子">
+    <p>棋子包括：将/帅、士、象/相、马、车、炮、兵/卒，各有独特走法。</p>
+    <button class="tab-like-btn" onclick="loadTab('checkmate')">掌握技巧</button>
+    <!-- 删除了“象棋策略”图片 -->
+    <p>学习常见绝杀、布局陷阱，提高实战水平。</p>
+    <button class="tab-like-btn" onclick="loadTab('interactive')">互动体验</button>
+
+    <div class="secret-wrapper">
+      <button class="secret-btn" onclick="toggleSecret(event)">输入暗号</button>
+      <div class="secret-input" id="sec1">
+        <input type="text" placeholder="输入暗号">
+        <button onclick="checkSecret(event)">提交</button>
+      </div>
+      <div class="secret-result"></div>
+    </div>
+  </div>
+
+  <!-- 基本规则 -->
+  <div id="rules" class="content">
+    <h2>基本规则</h2>
+    <img src="chess-rules.jpg" alt="规则图解">
+    <h3>棋盘与棋子</h3>
+    <p>棋盘由9条纵线、10条横线组成，中间“楚河汉界”分隔。双方各16枚棋子，摆于起始位置。</p>
+    <h3>走棋规则</h3>
+    <ul>
+      <li>将/帅：九宫内直行或横行一步。</li>
+      <li>士：九宫内沿对角线走一步。</li>
+      <li>象/相：走“田”字两步，不可过河。</li>
+      <li>马：走“日”字，马脚受阻则不得走。</li>
+      <li>车：横竖直行，不限步数，遇子停步。</li>
+      <li>炮：行走如车，吃子时需隔一子为架。</li>
+      <li>兵/卒：过河前只能直进一格，过河后可左右横走一格。</li>
+    </ul>
+    <button class="tab-like-btn" onclick="loadTab('home')">返回首页</button>
+    <div class="secret-wrapper">
+      <button class="secret-btn" onclick="toggleSecret(event)">输入暗号</button>
+      <div class="secret-input" id="sec2">
+        <input type="text" placeholder="输入暗号">
+        <button onclick="checkSecret(event)">提交</button>
+      </div>
+      <div class="secret-result"></div>
+    </div>
+  </div>
+
+  <!-- 绝杀方式 -->
+  <div id="checkmate" class="content">
+    <h2>绝杀方式</h2>
+    <img src="chess-checkmate.jpg" alt="绝杀示例">
+    <h3>常见绝杀技巧</h3>
+    <ul>
+      <li>马后炮：马控位，炮将军。</li>
+      <li>双车错：两车轮换将军，对手难防。</li>
+      <li>重炮：双炮叠加，火力强大。</li>
+      <li>闷宫：将对方将/帅困于宫内无路可走。</li>
+      <li>铁门栓：车炮控要路，协同攻击。</li>
+    </ul>
+    <button class="tab-like-btn" onclick="loadTab('home')">返回首页</button>
+    <div class="secret-wrapper">
+      <button class="secret-btn" onclick="toggleSecret(event)">输入暗号</button>
+      <div class="secret-input" id="sec3">
+        <input type="text" placeholder="输入暗号">
+        <button onclick="checkSecret(event)">提交</button>
+      </div>
+      <div class="secret-result"></div>
+    </div>
+  </div>
+
+  <!-- 实战演练 -->
+  <div id="interactive" class="content">
+    <h2>实战演练</h2>
+    <h3>对局指南</h3>
+    <ul>
+      <li>红方先行，点击棋子再点击目标位置移动。</li>
+      <li>合理布局，中盘注意子力协调。</li>
+      <li>残局时关注将/卒关系，多算变化。</li>
+    </ul>
+    <button class="start-game-btn" onclick="window.open('https://chess.z3web.cn/game/single/','_blank')">
+      进入对局
+    </button>
+    <button class="tab-like-btn" onclick="loadTab('home')">返回首页</button>
+    <div class="secret-wrapper">
+      <button class="secret-btn" onclick="toggleSecret(event)">输入暗号</button>
+      <div class="secret-input" id="sec4">
+        <input type="text" placeholder="输入暗号">
+        <button onclick="checkSecret(event)">提交</button>
+      </div>
+      <div class="secret-result"></div>
+    </div>
+  </div>
+
+  <!-- 右侧栏目快捷菜单 -->
+  <div class="quick-jump-wrapper">
+    <button class="quick-jump-btn">≡</button>
+    <div class="jump-options" id="jumpOpts"></div>
+  </div>
+
+  <!-- 左侧固定暗号输入 -->
+  <div class="secret-fixed-wrapper">
+    <button class="secret-fixed-btn" onclick="toggleFixedSecret()">🔐</button>
+    <div class="secret-fixed-panel" id="secretPanel">
+      <input type="text" id="fixedSecretInput" placeholder="输入暗号">
+      <button onclick="checkFixedSecret()">提交</button>
+    </div>
+  </div>
+
+  <!-- 弹窗 Modal -->
+  <div class="modal-overlay" id="modalOverlay">
+    <div class="modal">
+      <p id="modalMsg"></p>
+      <button id="modalClose">确定</button>
+    </div>
+  </div>
+
+  <!-- 斜着的红色页脚 -->
+  <footer class="page-footer">
+    <p>网页作者：郭恒睿 常瀚 陈禹钒</p>
+    <p>特别鸣谢：在线象棋网chess3</p>
+  </footer>
+
+  <script>
+    const tabs = [
+      { id: 'home',      label: '首页' },
+      { id: 'rules',     label: '基本规则' },
+      { id: 'checkmate', label: '绝杀方式' },
+      { id: 'interactive', label: '实战演练' }
+    ];
+
+    // 点击加载并切换栏目
+    function loadTab(tabId) {
+  const loader = document.getElementById('loader');
+  const bar    = loader.querySelector('.progress-bar');
+  const blur   = document.getElementById('blurOverlay'); // 新增
+
+  loader.style.display = 'block';
+  blur.classList.add('active'); // 显示虚化层
+  bar.style.width = '0';
+
+  setTimeout(() => { bar.style.width = '100%'; }, 20);
+
+  bar.addEventListener('transitionend', function onEnd() {
+    bar.removeEventListener('transitionend', onEnd);
+    loader.style.display = 'none';
+    blur.classList.remove('active'); // 移除虚化层
+    bar.style.width = '0';
+    showTab(tabId);
+  });
+}
+
+    // 显示指定栏目
+    function showTab(id) {
+      document.querySelectorAll('.content').forEach(c => c.classList.remove('active'));
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+      document.querySelector(`.tab[data-tab="${id}"]`)?.classList.add('active');
+      buildJumpOptions(id);
+    }
+
+    // 构建右侧快捷
+    function buildJumpOptions(current) {
+      const container = document.getElementById('jumpOpts');
+      container.innerHTML = '';
+      tabs.filter(t => t.id !== current).forEach(t => {
+        const btn = document.createElement('button');
+        btn.className = 'jump-btn';
+        btn.textContent = t.label;
+        btn.onclick = () => loadTab(t.id);
+        container.appendChild(btn);
+      });
+    }
+
+    // 内容区暗号
+    function toggleSecret(e) {
+      const wrap = e.currentTarget.closest('.secret-wrapper');
+      wrap.querySelector('.secret-input').classList.toggle('active');
+    }
+    function checkSecret(e) {
+      const wrap = e.currentTarget.closest('.secret-wrapper');
+      const val  = wrap.querySelector('input').value.trim();
+      wrap.querySelector('.secret-input').classList.remove('active');
+      showModal(val === '象棋'
+        ? '暗号正确，欢迎探秘更多内容！'
+        : '暗号错误，请重试。');
+    }
+
+    // 左侧暗号
+    function toggleFixedSecret() {
+      document.getElementById('secretPanel').classList.toggle('active');
+    }
+    function checkFixedSecret() {
+      const val = document.getElementById('fixedSecretInput').value.trim();
+      document.getElementById('secretPanel').classList.remove('active');
+      showModal(val === '象棋'
+        ? '暗号正确，欢迎探秘更多内容！'
+        : '暗号错误，请重试。');
+    }
+
+    // 弹窗
+    function showModal(msg) {
+      document.getElementById('modalMsg').textContent = msg;
+      document.getElementById('modalOverlay').classList.add('active');
+    }
+    document.getElementById('modalClose').onclick = () => {
+      document.getElementById('modalOverlay').classList.remove('active');
+    };
+
+    // 初始化
+    document.addEventListener('DOMContentLoaded', () => {
+      buildJumpOptions('home');
+    });
+  </script>
+</body>
+</html>
