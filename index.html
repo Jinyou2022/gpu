@@ -142,7 +142,16 @@
       transition: background .3s, transform .2s, box-shadow .2s;
     }
     .tab-like-btn { background: #ffe082; color: var(--primary); }
-    .secret-btn  { background: #81d4fa; color: #01579b; }
+.secret-btn  {
+  background: rgba(255,255,255,0.25);
+  color: #01579b;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(255,255,255,0.35);
+  box-shadow: 0 4px 24px rgba(0,0,0,0.08);
+  font-weight: bold;
+  transition: background 0.3s, box-shadow 0.3s;
+}
     .start-game-btn { background: var(--primary); color: var(--light); }
     .tab-like-btn:hover, .secret-btn:hover, .start-game-btn:hover {
       box-shadow: 0 4px 16px rgba(0,0,0,0.18);
@@ -300,6 +309,15 @@
   </style>
 </head>
 <body>
+  <!-- 起始界面遮罩 -->
+  <div id="startScreen" style="position:fixed;top:0;left:0;width:100vw;height:100vh;z-index:9999;background:#000;display:flex;align-items:center;justify-content:center;flex-direction:column;">
+    <img src="start.jpg" alt="start" style="position:absolute;top:0;left:0;width:100vw;height:100vh;object-fit:cover;z-index:1;">
+    <div style="position:relative;z-index:2;color:#fff;text-align:center;">
+      <h1 style="font-size:2.8rem;font-weight:bold;margin-bottom:2rem;text-shadow:0 2px 16px #000;">欢迎来到中国象棋介绍</h1>
+      <h2 id="startSubtitle" style="font-size:1.5rem;font-weight:normal;opacity:0;filter:blur(8px);transition:opacity 1.2s, filter 1.2s;margin-top:2rem;">点击任意键进入展示</h2>
+    </div>
+  </div>
+  <div id="startBlur" style="position:fixed;top:0;left:0;width:100vw;height:100vh;z-index:9998;background:rgba(255,255,255,0.2);backdrop-filter:blur(0px);opacity:0;pointer-events:none;transition:opacity 0.5s, backdrop-filter 0.8s;"></div>
 
   <!-- 顶部加载条 -->
   <div id="loader" class="loader"><div class="progress-bar"></div></div>
@@ -378,7 +396,15 @@
   <!-- 绝杀方式 -->
   <div id="checkmate" class="content">
     <h2>绝杀方式</h2>
-    <img src="chess-checkmate.jpg" alt="绝杀示例">
+    <!-- 新增四张绝杀方式图片 -->
+        <img src="chess-checkmate-double-chariot.jpg" alt="绝杀方式1">
+        <li>双车错：两车交替将军</li>
+        <img src="chess-checkmate-double-cannon.jpg" alt="绝杀方式2">
+        <li>重炮：双炮重叠将军</li>
+        <img src="chess-checkmate-sealed-gate.jpg" alt="绝杀方式3">
+        <li>闷宫：将/帅被自己的士阻挡被炮侧面打击</li>
+        <img src="chess-checkmate-chariot-and-cannon.jpg" alt="绝杀方式4">
+        <li>铁门栓：车控制将门，炮（和将/帅）配合</li>
     <h3>常见绝杀技巧</h3>
     <ul>
       <li>马后炮：马控位，炮将军。</li>
@@ -531,14 +557,46 @@
     function showModal(msg) {
       document.getElementById('modalMsg').textContent = msg;
       document.getElementById('modalOverlay').classList.add('active');
+      document.getElementById('blurOverlay').classList.add('active'); // 显示虚化层
     }
     document.getElementById('modalClose').onclick = () => {
       document.getElementById('modalOverlay').classList.remove('active');
+      document.getElementById('blurOverlay').classList.remove('active'); // 隐藏虚化层
     };
 
     // 初始化
     document.addEventListener('DOMContentLoaded', () => {
       buildJumpOptions('home');
+      // 起始界面逻辑
+      var startScreen = document.getElementById('startScreen');
+      var subtitle = document.getElementById('startSubtitle');
+      var startBlur = document.getElementById('startBlur');
+      setTimeout(function() {
+        subtitle.style.opacity = '1';
+        subtitle.style.filter = 'blur(0)';
+      }, 3000);
+      function hideStartScreen() {
+        if (startScreen.style.display !== 'none') {
+          // 1. 起始界面逐渐虚化
+          startBlur.style.transition = 'opacity 0.5s, backdrop-filter 0.8s';
+          startBlur.style.opacity = '1';
+          startBlur.style.backdropFilter = 'blur(12px)';
+          setTimeout(function() {
+            // 2. 隐藏起始界面
+            startScreen.style.display = 'none';
+            // 3. 主界面逐渐清晰
+            startBlur.style.opacity = '0';
+            startBlur.style.backdropFilter = 'blur(0px)';
+            setTimeout(function() {
+              startBlur.style.display = 'none';
+            }, 600);
+          }, 600);
+          document.removeEventListener('keydown', hideStartScreen);
+          document.removeEventListener('click', hideStartScreen);
+        }
+      }
+      document.addEventListener('keydown', hideStartScreen);
+      document.addEventListener('click', hideStartScreen);
     });
   </script>
 </body>
